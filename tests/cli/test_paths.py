@@ -57,7 +57,9 @@ def test_asset_cache_refreshes_on_source_change(
     src = src_root / "src/catraz/assets/compose/docker-compose.yml"
     orig = src.stat().st_mtime
     try:
-        new_mtime = orig + 100000  # large offset so it's definitely newer than all other assets
+        # The signature is the newest asset mtime, so jump past that, not past
+        # this file's own mtime (another asset may be days newer).
+        new_mtime = max(orig, float(sig1)) + 100000
         os.utime(src, (new_mtime, new_mtime))  # source "changed" → newer mtime
         paths.asset_root()  # second resolution must re-extract
         sig2 = (root / ".extracted").read_text()
