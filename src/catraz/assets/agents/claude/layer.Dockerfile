@@ -8,8 +8,13 @@ RUN apt-get update && apt-get install -y python3 git curl ca-certificates gnupg 
     apt-get install -y nodejs && rm -rf /var/lib/apt/lists/*
 # Declared only here: a new CLI version invalidates this layer alone, not the
 # apt/NodeSource toolchain above.
+# --allow-scripts: npm >= 12 blocks package install scripts by default, which
+# skips claude-code's postinstall and leaves bin/claude.exe as a shebang-less
+# placeholder ("Exec format error" at runtime). Older npm ignores the flag.
+# `claude --version` fails the build right here if the native binary is missing.
 ARG CLAUDE_CODE_VERSION=latest
-RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}
+RUN npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && \
+    claude --version
 # Resolve UID-1000 conflict (Ubuntu's `ubuntu` user), otherwise useradd fails:
 RUN (userdel -r ubuntu 2>/dev/null || true) && useradd -m -u ${DEV_UID} -s /bin/bash dev
 # Generic entrypoint + shared adapter contract (§05.2) — one copy, agent-agnostic.

@@ -53,7 +53,22 @@ def test_claude_version_arg_only_busts_the_npm_layer() -> None:
     arg = lines.index("ARG CLAUDE_CODE_VERSION=latest")
     apt = next(i for i, ln in enumerate(lines) if ln.startswith("RUN apt-get update"))
     assert apt < arg
-    assert lines[arg + 1].startswith("RUN npm install -g @anthropic-ai/claude-code@")
+    assert lines[arg + 1].startswith("RUN npm install -g ")
+    assert "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" in lines[arg + 1]
+
+
+def test_claude_layer_allows_postinstall_and_verifies_binary() -> None:
+    """npm >= 12 blocks install scripts unless allowlisted; without claude-code's
+    postinstall the bin is a placeholder that fails with ENOEXEC at runtime. The
+    layer must allowlist exactly that package and fail the build if the binary
+    does not run."""
+    ar = asset_root() / "assets"
+    lines = (ar / "agents/claude/layer.Dockerfile").read_text().splitlines()
+    arg = lines.index("ARG CLAUDE_CODE_VERSION=latest")
+    run = lines[arg + 1]
+    assert "--allow-scripts=@anthropic-ai/claude-code " in run
+    assert run.rstrip().endswith("&& \\")
+    assert lines[arg + 2].strip() == "claude --version"
 
 
 def test_compose_agent_service_never_builds_or_pulls() -> None:
